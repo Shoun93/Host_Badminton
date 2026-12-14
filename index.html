@@ -136,7 +136,7 @@ const SLOTS = {
 };
 const SLOT_KEYS = ['a','b','c','d'];
 const WINDOW_FROM = 19, WINDOW_TO = 22;
-const APP_VERSION = 'v9';
+const APP_VERSION = 'v10';
 
 /* ==================== DỮ LIỆU ==================== */
 function inferSlot(f, t){
@@ -215,8 +215,22 @@ function available(s){
 }
 // Khi sửa nhóm chờ, người đang trong nhóm chờ đó cũng được chọn lại
 function pickerPool(s, c, slot){
-  const pool = available(s);
-  return slot === 'pending' ? sortPlayers(s, [...pool, ...c.pending]) : pool;
+  if(slot !== 'pending') return available(s);
+  const inPendingElsewhere = new Set(s.courts.filter(o => o !== c).flatMap(o => o.pending));
+  const inPlayingElsewhere = new Set(s.courts.filter(o => o !== c).flatMap(o => o.playing));
+  const sameCourtPlaying = new Set(c.playing);
+  const free = [], playing = [];
+  Object.keys(s.roster).forEach(p => {
+    if(c.pending.includes(p)) free.push(p);
+    else if(inPendingElsewhere.has(p) || sameCourtPlaying.has(p)) return;
+    else if(inPlayingElsewhere.has(p)) playing.push(p);
+    else free.push(p);
+  });
+  return [...sortPlayers(s, free), ...sortPlayers(s, playing)];
+}
+function playingNote(s, pid){
+  const c = s.courts.find(o => o.playing.includes(pid));
+  return c ? ` · đang đánh ${esc(c.name)}` : '';
 }
 function overlapOK(s, pids){
   const rs = pids.map(p => s.roster[p]);
@@ -356,11 +370,30 @@ function clearPending(cid){
   if(ui.picking && ui.picking.courtId === cid){ ui.picking = null; ui.selected = []; }
   save();
 }
+// Kết thúc ngày: khóa buổi hiện tại, chuyển sang Thống kê, cho phép tạo buổi mới
+function endSession(){
+  const s = openSession();
+  const unfinished = s.courts.some(c => c.playing.length || c.pending.length);
+  const msg = unfinished
+    ? 'Còn sân đang đánh hoặc nhóm chờ. Các trận chưa bấm Xong sẽ không được tính. Kết thúc buổi?'
+    : 'Kết thúc buổi này? Buổi sẽ được khóa và chuyển sang Thống kê.';
+  if(!confirm(msg)) return;
+  s.closed = true;
+  ui.picking = null; ui.selected = [];
+  ui.editPid = null; ui.editDraft = null;
+  ui.addDraft = defaultAdd();
+  save();
+}
+
 // Bấm xong: 1 trận = 1 set, sân trống, nhóm chờ được đôn lên
 function finish(cid){
   const s = openSession();
   const c = s.courts.find(x => x.id===cid);
   if(c.playing.length !== 4) return;
+  const conflicts = c.pending.filter(p => s.courts.some(o => o !== c && o.playing.includes(p)));
+  if(conflicts.length){
+    return alert(`${conflicts.map(p => s.roster[p].name).join(', ')} vẫn đang đánh ở sân khác. Hãy bấm Xong ở sân đó trước, hoặc sửa nhóm chờ của ${c.name}.`);
+  }
   s.matches.push({ id:uid(), courtName:c.name, pids:[...c.playing], at:Date.now() });
   c.playing = c.pending;
   c.pending = [];
@@ -829,7 +862,8 @@ function viewSession(){
 
   return `
     <div class="card">
-      <h2>Buổi ${fmtDate(s.date)} <span class="open-badge">● Đang mở</span></h2>
+      <h2>Buổi ${fmtDate(s.date)} <span class="open-badge">● Đang mở</span>
+        <button class="btn sm sec" style="margin-left:auto" onclick="endSession()">Kết thúc buổi</button></h2>
       <div class="muted">${s.matches.length} set đã đánh · ${s.courts.length} sân</div>
     </div>
 
@@ -907,7 +941,7 @@ function pickerHTML(s, c){
     const sel = ui.selected.includes(pid);
     return `<div class="row pick-row ${sel?'sel':''}" onclick="toggleSel('${pid}')">
       <span class="dot" style="background:${SLOTS[r.slot].color}"></span>
-      <div class="grow"><b>${esc(r.name)}</b>${lvl(pid)}<div class="muted">${slotText(r.slot,r.from,r.to)} · ${setsOf(s,pid)} set</div></div>
+      <div class="grow"><b>${esc(r.name)}</b>${lvl(pid)}<div class="muted">${slotText(r.slot,r.from,r.to)} · ${setsOf(s,pid)} set${playingNote(s,pid)}</div></div>
       <span class="check">${sel?'✓':''}</span>
     </div>`;
   }).join('') || '<div class="empty">Không còn người rảnh.</div>';
