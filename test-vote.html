@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trích xuất & Phân loại Vote Thời gian</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f4f6f9;
+      color: #1f2937;
+      max-width: 960px;
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+    h1 {
+      font-size: 1.4rem;
+      margin-bottom: 12px;
+    }
+    .grid-input {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    textarea {
+      width: 100%;
+      height: 180px;
+      box-sizing: border-box;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      padding: 10px;
+      font-family: inherit;
+      font-size: 14px;
+      resize: vertical;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    button {
+      background-color: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #1d4ed8;
+    }
+    button.secondary {
+      background-color: #4b5563;
+    }
+    button.secondary:hover {
+      background-color: #374151;
+    }
+    .grid-output {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .badge {
+      display: inline-block;
+      background: #dbeafe;
+      color: #1e40af;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+    ul {
+      margin: 10px 0 0;
+      padding-left: 20px;
+    }
+    li {
+      margin-bottom: 4px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #e5e7eb;
+    }
+    th, td {
+      padding: 10px 14px;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: left;
+      font-size: 14px;
+    }
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+    }
+    @media (max-width: 700px) {
+      .grid-input, .grid-output {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Trích xuất & Phân loại Vote Thời gian</h1>
+
+  <div class="grid-input">
+    <div class="card">
+      <label for="list19_21">Danh sách cột 19-21h (mỗi người 1 dòng):</label>
+      <textarea id="list19_21">Thành Nhân
+Minh
+Cao Đạt
+Phùng Trần Nhật Kh...
+Mộc Bình
+Hoa Lê
+Phan Văn Lệnh
+Ken
+Quý Nguyễn
+Kim Trang
+Nghĩa Trần
+Trâm Anh</textarea>
+    </div>
+
+    <div class="card">
+      <label for="list20_22">Danh sách cột 20-22h (mỗi người 1 dòng):</label>
+      <textarea id="list20_22">Minh
+Nguyễn Chánh Trung
+Phùng Trần Nhật Kh...
+Mộc Bình
+Hoa Lê
+Ken</textarea>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button onclick="processVotes()">Phân loại danh sách</button>
+    <button class="secondary" onclick="copyPlainText()">Copy kết quả dạng văn bản</button>
+    <label style="margin: 0; font-weight: normal; cursor: pointer;">
+      Hoặc nạp file HTML vote:
+      <input type="file" id="htmlFile" accept=".html,.htm" onchange="parseUploadedHtml(event)" />
+    </label>
+  </div>
+
+  <div class="grid-output">
+    <div class="card">
+      <strong>Chỉ 19-21h <span class="badge" id="count-19-21">0</span></strong>
+      <ul id="out-19-21"></ul>
+    </div>
+    <div class="card">
+      <strong>Chỉ 20-22h <span class="badge" id="count-20-22">0</span></strong>
+      <ul id="out-20-22"></ul>
+    </div>
+    <div class="card">
+      <strong>Cả 2 (19-22h) <span class="badge" id="count-19-22">0</span></strong>
+      <ul id="out-19-22"></ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>Bảng tổng hợp chi tiết (Tên - Thời gian đã chọn)</strong>
+    <table style="margin-top: 10px;">
+      <thead>
+        <tr>
+          <th style="width: 60px;">STT</th>
+          <th>Tên người dùng</th>
+          <th>Nhóm thời gian</th>
+        </tr>
+      </thead>
+      <tbody id="summary-table"></tbody>
+    </table>
+  </div>
+
+  <script>
+    // Các từ khóa giao diện cần loại bỏ nếu dán cả đoạn text copy từ web/app
+    const IGNORE_WORDS = new Set([
+      "thu gọn", "xem thêm", "19-21h", "20-22h"
+    ]);
+
+    function cleanNames(rawText) {
+      return rawText
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => {
+          if (!line) return false;
+          const lower = line.toLowerCase();
+          if (IGNORE_WORDS.has(lower)) return false;
+          // Bỏ qua tiêu đề dạng "19-21h (12)" hoặc "20-22h (8)"
+          if (/^\d{1,2}-\d{1,2}h\s*\(\d+\)$/i.test(line)) return false;
+          return true;
+        });
+    }
+
+    function processVotes() {
+      const raw19 = cleanNames(document.getElementById("list19_21").value);
+      const raw20 = cleanNames(document.getElementById("list20_22").value);
+
+      // Dùng Map để giữ nguyên tên hiển thị gốc nhưng so sánh không phân biệt hoa thường/khoảng trắng thừa
+      const normalize = name => name.replace(/\s+/g, " ").trim().toLowerCase();
+
+      const map19 = new Map();
+      raw19.forEach(name => map19.set(normalize(name), name.replace(/\s+/g, " ").trim()));
+
+      const map20 = new Map();
+      raw20.forEach(name => map20.set(normalize(name), name.replace(/\s+/g, " ").trim()));
+
+      const only19_21 = [];
+      const only20_22 = [];
+      const both19_22 = [];
+      const summary = [];
+
+      // Duyệt danh sách 19-21h
+      for (const [key, displayName] of map19.entries()) {
+        if (map20.has(key)) {
+          both19_22.push(displayName);
+          summary.push({ name: displayName, slot: "19-22h" });
+        } else {
+          only19_21.push(displayName);
+          summary.push({ name: displayName, slot: "19-21h" });
+        }
+      }
+
+      // Duyệt danh sách 20-22h để lấy những người chỉ có ở 20-22h
+      for (const [key, displayName] of map20.entries()) {
+        if (!map19.has(key)) {
+          only20_22.push(displayName);
+          summary.push({ name: displayName, slot: "20-22h" });
+        }
+      }
+
+      renderList("out-19-21", "count-19-21", only19_21);
+      renderList("out-20-22", "count-20-22", only20_22);
+      renderList("out-19-22", "count-19-22", both19_22);
+      renderTable(summary);
+
+      window.latestResult = { only19_21, only20_22, both19_22 };
+    }
+
+    function renderList(ulId, countId, items) {
+      const ul = document.getElementById(ulId);
+      const badge = document.getElementById(countId);
+      badge.textContent = items.length;
+      ul.innerHTML = items.map(name => `<li>${escapeHtml(name)}</li>`).join("");
+    }
+
+    function renderTable(rows) {
+      const tbody = document.getElementById("summary-table");
+      tbody.innerHTML = rows
+        .map(
+          (row, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(row.name)}</td>
+            <td><strong>${row.slot}</strong></td>
+          </tr>`
+        )
+        .join("");
+    }
+
+    // Hỗ trợ tự động bóc tách nếu bạn lưu trang web vote thành file .html
+    function parseUploadedHtml(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(e.target.result, "text/html");
+        const fullText = doc.body.innerText || "";
+
+        // Tách nội dung giữa mốc "19-21h" và "20-22h"
+        const match = fullText.match(/19-21h[\s\S]*?(?=20-22h)/i);
+        const match2 = fullText.match(/20-22h[\s\S]*/i);
+
+        if (match && match2) {
+          document.getElementById("list19_21").value = cleanNames(match[0]).join("\n");
+          document.getElementById("list20_22").value = cleanNames(match2[0]).join("\n");
+          processVotes();
+        } else {
+          alert("Không tìm thấy đủ 2 mốc '19-21h' và '20-22h' trong file HTML.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function copyPlainText() {
+      if (!window.latestResult) processVotes();
+      const { only19_21, only20_22, both19_22 } = window.latestResult;
+      const text = [
+        `=== Nhóm 19-22h (${both19_22.length}) ===`,
+        ...both19_22,
+        "",
+        `=== Nhóm 19-21h (${only19_21.length}) ===`,
+        ...only19_21,
+        "",
+        `=== Nhóm 20-22h (${only20_22.length}) ===`,
+        ...only20_22
+      ].join("\n");
+
+      navigator.clipboard.writeText(text).then(() => {
+        alert("Đã copy danh sách phân loại vào bộ nhớ tạm!");
+      });
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Chạy ngay khi mở trang với dữ liệu mẫu từ ảnh
+    processVotes();
+  </script>
+</body>
+</html>
