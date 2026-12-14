@@ -133,7 +133,7 @@ const SLOTS = {
 };
 const SLOT_KEYS = ['a','b','c','d'];
 const WINDOW_FROM = 19, WINDOW_TO = 22;
-const APP_VERSION = 'v7';
+const APP_VERSION = 'v8';
 
 /* ==================== DỮ LIỆU ==================== */
 function inferSlot(f, t){
@@ -626,12 +626,13 @@ async function scanPoll(input, target='session'){
       const from = Math.max(m.from, WINDOW_FROM), to = Math.min(m.to, WINDOW_TO);
       const inSession = !!(s && existing && s.roster[existing.id]);
       return {
-        name:m.name, from, to, slot:inferSlot(from,to), count:m.count,
+        name:m.name, level:'', from, to, slot:inferSlot(from,to), count:m.count,
         existingId: existing ? existing.id : null,
         inSession, checked: target === 'players' ? !existing : !inSession
       };
     });
-    ui.poll = { busy:false, target, skipped:parsed.skipped, rawLeft:L.data.text || '', rawRight:R.data.text || '', items, error: items.length ? null : 'Không đọc được danh sách trong ảnh. Thử ảnh rõ hơn hoặc chụp thẳng.' };
+    const shown = target === 'players' ? items.filter(x => !x.existingId) : items;
+    ui.poll = { busy:false, target, skipped:parsed.skipped, rawLeft:L.data.text || '', rawRight:R.data.text || '', items: shown, error: items.length ? null : 'Không đọc được danh sách trong ảnh. Thử ảnh rõ hơn hoặc chụp thẳng.' };
   }catch(e){
     ui.poll = { busy:false, items:[], error: e.message || 'Không đọc được ảnh.' };
   }
@@ -653,7 +654,7 @@ function pollConfirm(){
   const s = openSession();
   ui.poll.items.filter(x => x.checked && pollPickable(x, target) && x.name.trim()).forEach(x => {
     if(target === 'players'){
-      db.players.push({ id:uid(), name:x.name.trim(), level:'', hidden:false });
+      db.players.push({ id:uid(), name:x.name.trim(), level:(x.level || '').trim(), hidden:false });
       return;
     }
     let p = x.existingId ? db.players.find(q => q.id === x.existingId) : null;
@@ -668,6 +669,21 @@ function pollConfirm(){
 }
 function pollCancel(){ ui.poll = null; render(); }
 
+function playerLevelInput(i, it){
+  return `<input placeholder="Trình độ (tuỳ chọn)" value="${esc(it.level || '')}" oninput="pollLevel(${i},this.value)" style="width:100%;margin-top:4px">`;
+}
+function slotForm(i, it){
+  return `        <div class="form" style="margin-top:4px">
+          <select onchange="pollSlot(${i},this.value)">
+            ${SLOT_KEYS.map(k => `<option value="${k}" ${it.slot===k?'selected':''}>${k==='d'?'Tùy chỉnh':SLOTS[k].label}</option>`).join('')}
+          </select>
+          ${it.slot==='d' ? `<input class="short" inputmode="decimal" value="${numVal(it.from)}" oninput="pollTime(${i},'from',this.value)">
+            <span class="muted">–</span>
+            <input class="short" inputmode="decimal" value="${numVal(it.to)}" oninput="pollTime(${i},'to',this.value)">` : ''}
+        </div>
+`;
+}
+function pollLevel(i, v){ ui.poll.items[i].level = v; }
 function viewPoll(){
   const o = ui.poll;
   if(o.busy) return '<div class="hint">Đang đọc ảnh bầu chọn, vui lòng đợi…</div>';
@@ -688,14 +704,7 @@ function viewPoll(){
       <input type="checkbox" ${it.checked?'checked':''} ${pollPickable(it,o.target)?'':'disabled'} onchange="pollToggle(${i},this.checked)" style="width:18px;height:18px;margin-top:8px">
       <div class="grow">
         <input value="${esc(it.name)}" oninput="pollEdit(${i},this.value)" style="width:100%">
-        <div class="form" style="margin-top:4px">
-          <select onchange="pollSlot(${i},this.value)">
-            ${SLOT_KEYS.map(k => `<option value="${k}" ${it.slot===k?'selected':''}>${k==='d'?'Tùy chỉnh':SLOTS[k].label}</option>`).join('')}
-          </select>
-          ${it.slot==='d' ? `<input class="short" inputmode="decimal" value="${numVal(it.from)}" oninput="pollTime(${i},'from',this.value)">
-            <span class="muted">–</span>
-            <input class="short" inputmode="decimal" value="${numVal(it.to)}" oninput="pollTime(${i},'to',this.value)">` : ''}
-        </div>
+        ${o.target === 'players' ? playerLevelInput(i,it) : slotForm(i,it)}
         ${it.count > 1 ? `<div class="hint">Có ở cả 2 khung, tính là 1 người (${fmtRange(it.from,it.to)})</div>` : ''}
       </div>
       ${it.inSession ? '<span class="tag" style="margin-top:8px">đã trong buổi</span>' : (it.existingId ? '<span class="tag" style="margin-top:8px">đã có</span>' : '')}
