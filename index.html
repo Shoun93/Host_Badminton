@@ -133,6 +133,7 @@ const SLOTS = {
 };
 const SLOT_KEYS = ['a','b','c','d'];
 const WINDOW_FROM = 19, WINDOW_TO = 22;
+const APP_VERSION = 'v5';
 
 /* ==================== DỮ LIỆU ==================== */
 function inferSlot(f, t){
@@ -558,6 +559,40 @@ async function prepareImage(file){
   ctx.drawImage(bmp, 0, 0, c.width, c.height);
   return c;
 }
+// Cắt ảnh thành từng cột để đọc riêng, tránh việc hai cột bị ghép thành một dòng
+function cropCanvas(src, x0, x1){
+  const c = document.createElement('canvas');
+  c.width = x1 - x0; c.height = src.height;
+  c.getContext('2d').drawImage(src, x0, 0, x1 - x0, src.height, 0, 0, c.width, c.height);
+  return c;
+}
+// Cột trái có tiêu đề khung giờ, cột phải chỉ có tên. Mỗi tên lấy khung của tiêu đề phía trên gần nhất.
+function parsePollColumns(dataL, dataR){
+  const RANGE = /(\d{1,2})\s*[-–—]\s*(\d{1,2})\s*h/i;
+  const SKIP = /^(thu|xem|gọn|gon|thêm|them)$/i;
+  const headers = []; const names = []; const skipped = [];
+  const rowsOf = d => groupRows(flattenWords(d).filter(w => w.text && w.text.trim()));
+  rowsOf(dataL).forEach(r => {
+    const text = r.words.map(w => w.text).join(' ');
+    const h = text.match(RANGE);
+    if(h){ headers.push({ y:r.cy, from:+h[1], to:+h[2] }); return; }
+    if(/\(\s*\d+\s*\)/.test(text) || /\d{1,2}\s*h\b/i.test(text)){
+      headers.push({ y:r.cy, from:null }); skipped.push(text.trim()); return;
+    }
+    names.push({ y:r.cy, name:nameFromSeg(r.words) });
+  });
+  rowsOf(dataR).forEach(r => names.push({ y:r.cy, name:nameFromSeg(r.words) }));
+  headers.sort((a,b) => a.y - b.y);
+  const found = [];
+  names.forEach(n => {
+    if(!n.name || SKIP.test(n.name)) return;
+    let hd = null;
+    headers.forEach(h => { if(h.y <= n.y) hd = h; });
+    if(!hd || hd.from === null) return;
+    found.push({ name:n.name, from:hd.from, to:hd.to });
+  });
+  return { found, skipped };
+}
 // Người có mặt ở nhiều khung: gộp thành 1, khoảng giờ = hợp của các khung
 function mergePoll(found){
   const map = new Map();
@@ -577,13 +612,14 @@ async function scanPoll(input){
   render();
   try{
     const T = await loadTesseract();
-    const canvas = await prepareImage(file);
-    const W = canvas.width;
+    const full = await prepareImage(file);
+    const mid = Math.round(full.width / 2);
     const worker = await T.createWorker('vie');
-    const { data } = await worker.recognize(canvas, {}, { text:true, blocks:true });
+    const L = await worker.recognize(cropCanvas(full, 0, mid), {}, { text:true, blocks:true });
+    const R = await worker.recognize(cropCanvas(full, mid, full.width), {}, { text:true, blocks:true });
     await worker.terminate();
     const s = openSession();
-    const parsed = parsePoll(data, W);
+    const parsed = parsePollColumns(L.data, R.data);
     const merged = mergePoll(parsed.found);
     const items = merged.map(m => {
       const existing = db.players.find(p => normName(p.name) === normName(m.name));
@@ -1074,7 +1110,7 @@ function render(){
 
   const s = openSession();
   document.getElementById('subtitle').textContent =
-    s ? `Buổi ${fmtDate(s.date)} · ${s.courts.length} sân` : 'Chưa có buổi đang mở';
+    (s ? `Buổi ${fmtDate(s.date)} · ${s.courts.length} sân` : 'Chưa có buổi đang mở') + ` · ${APP_VERSION}`;
 
   const app = document.getElementById('app');
   if(ui.tab === 'session') app.innerHTML = viewSession();

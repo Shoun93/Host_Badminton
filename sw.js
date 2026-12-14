@@ -1,4 +1,4 @@
-const CACHE = 'link-bc-v4';
+const CACHE = 'link-bc-v5';
 const ASSETS = ['./', './index.html', './manifest.json', './logo.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
