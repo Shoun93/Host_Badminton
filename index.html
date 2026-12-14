@@ -133,7 +133,7 @@ const SLOTS = {
 };
 const SLOT_KEYS = ['a','b','c','d'];
 const WINDOW_FROM = 19, WINDOW_TO = 22;
-const APP_VERSION = 'v5';
+const APP_VERSION = 'v6';
 
 /* ==================== DỮ LIỆU ==================== */
 function inferSlot(f, t){
@@ -631,7 +631,7 @@ async function scanPoll(input){
         inSession, checked: !inSession
       };
     });
-    ui.poll = { busy:false, skipped:parsed.skipped, items, error: items.length ? null : 'Không đọc được danh sách trong ảnh. Thử ảnh rõ hơn hoặc chụp thẳng.' };
+    ui.poll = { busy:false, skipped:parsed.skipped, rawLeft:L.data.text || '', rawRight:R.data.text || '', items, error: items.length ? null : 'Không đọc được danh sách trong ảnh. Thử ảnh rõ hơn hoặc chụp thẳng.' };
   }catch(e){
     ui.poll = { busy:false, items:[], error: e.message || 'Không đọc được ảnh.' };
   }
@@ -667,6 +667,13 @@ function viewPoll(){
   if(o.busy) return '<div class="hint">Đang đọc ảnh bầu chọn, vui lòng đợi…</div>';
   if(o.error) return `<div class="warn">${esc(o.error)}</div>
     <div class="actions"><button class="btn sec sm" onclick="pollCancel()">Đóng</button></div>`;
+  const rawBox = `<details style="margin-bottom:10px">
+    <summary style="cursor:pointer;font-weight:600">Xem chữ máy đọc được</summary>
+    <div class="muted" style="margin:8px 0 4px">Cột trái (có tiêu đề khung giờ)</div>
+    <pre style="white-space:pre-wrap;font-size:12px;background:#f7f7f5;border-radius:8px;padding:8px;margin:0">${esc(o.rawLeft || '')}</pre>
+    <div class="muted" style="margin:8px 0 4px">Cột phải</div>
+    <pre style="white-space:pre-wrap;font-size:12px;background:#f7f7f5;border-radius:8px;padding:8px;margin:0">${esc(o.rawRight || '')}</pre>
+  </details>`;
   const skipNote = o.skipped && o.skipped.length
     ? `<div class="warn">Đã bỏ qua ${o.skipped.length} mục không đọc được khung giờ: ${o.skipped.map(esc).join(', ')}</div>`
     : '';
@@ -690,6 +697,7 @@ function viewPoll(){
   const n = o.items.filter(x => x.checked && !x.inSession).length;
   return `<div class="hint" style="margin-bottom:6px">Kiểm tra tên và khung giờ. Tên bị cắt ngắn trong ảnh cần sửa tay.</div>
     ${skipNote}
+    ${rawBox}
     ${rows}
     <div class="actions">
       <button class="btn" onclick="pollConfirm()" ${n?'':'disabled'}>Thêm ${n} người vào buổi</button>
