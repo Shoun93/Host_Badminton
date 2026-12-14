@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e0144c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Link BC">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Link Badminton Club</title>
+<style>
+:root{
+  --brand:#e0144c;
+  --brand-dark:#b10e3b;
+  --paper:#f6f5f2;
+  --ink:#1d1d22;
+  --muted:#6f6f78;
+  --line:#e2e0da;
+  --card:#ffffff;
+  --play:#2e9d5e;   /* sân đang đánh */
+  --play-bg:#e9f7ef;
+  --pend:#e0871a;   /* nhóm chờ */
+  --pend-bg:#fff4e3;
+  --empty-bg:#f1f1f3; /* sân chưa xếp */
+  --danger:#c8402e;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+header{background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 14px 12px;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px}
+header .logo{background:#fff;border-radius:12px;padding:4px;height:52px;width:52px;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+header .logo img{width:100%;height:100%;object-fit:contain}
+header .titles{min-width:0}
+header h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.3px}
+header .sub{font-size:12.5px;opacity:.9;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{padding:12px 12px 96px;max-width:640px;margin:0 auto}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs button{flex:1;border:0;background:none;padding:12px 4px;font-size:14px;color:var(--muted);font-family:inherit}
+nav.tabs button.active{color:var(--brand);font-weight:700;box-shadow:inset 0 3px 0 var(--brand)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.grow{flex:1;min-width:0}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.muted{color:var(--muted);font-size:13px}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:#eeeeef;color:var(--ink);white-space:nowrap}
+.tag.big{background:var(--ink);color:#fff;font-weight:700}
+.btn{background:var(--brand);color:#fff;border:0;border-radius:9px;padding:9px 13px;font-size:14px;font-family:inherit;font-weight:600;cursor:pointer}
+.btn.sec{background:#ececee;color:var(--ink)}
+.btn.ok{background:var(--play);color:#fff}
+.btn.pend{background:var(--pend);color:#fff}
+.btn.danger{background:var(--danger)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn:disabled{opacity:.4}
+input,select{padding:9px;border:1px solid var(--line);border-radius:9px;font-size:14px;font-family:inherit;background:#fff;max-width:100%;color:var(--ink)}
+input.short{width:72px}
+.form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.empty{color:var(--muted);font-size:13px;font-style:italic;padding:6px 0}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.warn{color:var(--danger);font-size:13px;margin-top:6px}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+
+/* chọn khung giờ */
+.slotpick{display:flex;flex-wrap:wrap;gap:6px}
+.slotbtn{border:2px solid;background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}
+.editbox{background:#fafaf7;border:1px dashed var(--line);border-radius:10px;padding:10px;margin:6px 0}
+
+/* sân */
+.court{border-radius:12px;padding:10px;margin-bottom:10px;border:1.5px solid var(--line);background:#fff}
+.court.court-empty{background:var(--empty-bg);border:1.5px dashed #b9b9c0}
+.court.court-play{background:var(--play-bg);border:1.5px solid var(--play)}
+.court.picking{border:2px solid #f2b705}
+.court-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.court-name{font-weight:700;font-size:15px;border:0;background:none;padding:0;font-family:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.st{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;color:#fff;white-space:nowrap}
+.st-play{background:var(--play)}
+.st-empty{background:#9a9aa3}
+.slot-label{font-size:12px;color:var(--muted);margin:8px 0 4px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;font-size:13px;background:#fff;border:1px solid var(--line)}
+.chip .dot{width:10px;height:10px}
+.pend-box{margin-top:10px;background:var(--pend-bg);border:1.5px solid var(--pend);border-radius:10px;padding:8px}
+.pend-box .slot-label{color:var(--pend);margin-top:0}
+.picker{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+.pick-row{cursor:pointer;border-radius:9px;padding-left:6px;padding-right:6px}
+.pick-row.sel{background:#fbf0c8}
+.check{width:22px;height:22px;border-radius:6px;border:2px solid #cfcfd6;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none;color:#fff}
+.pick-row.sel .check{background:#f2b705;border-color:#f2b705;color:var(--ink)}
+
+/* thống kê, lịch */
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal-wd{font-size:11px;color:var(--muted);padding:4px 0;font-weight:600}
+.cal-day{position:relative;border:0;background:#f4f4f6;border-radius:9px;padding:9px 0;font-size:14px;font-family:inherit;color:var(--ink);cursor:pointer}
+.cal-day.has::after{content:"";position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:var(--brand)}
+.cal-day.today{box-shadow:inset 0 0 0 1.5px var(--brand)}
+.cal-day.sel{background:var(--brand);color:#fff}
+.cal-day.sel::after{background:#fff}
+.open-badge{color:var(--play);font-weight:700;font-size:12px}
+.closed-badge{color:var(--muted);font-size:12px}
+.day-row{cursor:pointer}
+.back{background:none;border:0;color:var(--brand);font-weight:700;font-family:inherit;font-size:14px;padding:0 0 10px;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><img src="logo.png" alt="Link Badminton Club"></div>
+  <div class="titles">
+    <h1>LINK BADMINTON CLUB</h1>
+    <div class="sub" id="subtitle"></div>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<nav class="tabs">
+  <button data-tab="session" onclick="setTab('session')">Buổi</button>
+  <button data-tab="players" onclick="setTab('players')">Người chơi</button>
+  <button data-tab="stats" onclick="setTab('stats')">Thống kê</button>
+</nav>
+
+<script>
+/* ==================== CẤU HÌNH ==================== */
+const KEY = 'cau-long-v1';
+// 4 khung giờ cố định, mỗi khung có 1 màu cố định
+const SLOTS = {
+  a: { label:'19–21h', from:19, to:21, color:'#2f80ed' },
+  b: { label:'20–22h', from:20, to:22, color:'#27ae60' },
+  c: { label:'19–22h', from:19, to:22, color:'#f2994a' },
+  d: { label:'Tùy chỉnh', from:19, to:22, color:'#9b51e0', custom:true }
+};
+const SLOT_KEYS = ['a','b','c','d'];
+const WINDOW_FROM = 19, WINDOW_TO = 22;
+
+/* ==================== DỮ LIỆU ==================== */
+function inferSlot(f, t){
+  for(const k of ['a','b','c']) if(SLOTS[k].from === f && SLOTS[k].to === t) return k;
+  return 'd';
+}
+function load(){
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem(KEY)); }catch(e){}
+  if(!d || !Array.isArray(d.players) || !Array.isArray(d.sessions)) return { players:[], sessions:[] };
+  d.sessions.forEach(s => {
+    s.courts = s.courts || [];
+    s.matches = s.matches || [];
+    s.timeLog = s.timeLog || [];
+    s.roster = s.roster || {};
+    Object.values(s.roster).forEach(r => { if(!SLOTS[r.slot]) r.slot = inferSlot(r.from, r.to); });
+    s.courts.forEach(c => { c.playing = c.playing || []; c.pending = c.pending || []; });
+  });
+  return d;
+}
+let db = load();
+
+function save(){
+  localStorage.setItem(KEY, JSON.stringify(db));
+  render();
+}
+
+/* ==================== TIỆN ÍCH ==================== */
+const uid = () => Math.random().toString(36).slice(2,10);
+const pad = n => String(n).padStart(2,'0');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtNum = n => String(n).replace('.',',');
+const parseTime = v => parseFloat(String(v).replace(',','.'));
+const numVal = v => (v === undefined || v === null || isNaN(v)) ? '' : v;
+
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+}
+function fmtDate(str){
+  const [y,m,d] = str.split('-');
+  return `${d}/${m}/${y}`;
+}
+function fmtTime(ts){
+  return new Date(ts).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
+}
+function fmtRange(f,t){ return `${fmtNum(f)}–${fmtNum(t)}h`; }
+function slotText(slot,f,t){ return fmtRange(f,t) + (slot === 'd' ? ' · tùy chỉnh' : ''); }
+function validRange(d){
+  return !isNaN(d.from) && !isNaN(d.to) && d.from >= WINDOW_FROM && d.to <= WINDOW_TO && d.to > d.from;
+}
+const RANGE_MSG = 'Giờ phải nằm trong 19–22h, giờ kết thúc sau giờ bắt đầu.';
+
+/* ==================== LOGIC BUỔI ==================== */
+function openSession(){ return db.sessions.find(s => !s.closed); }
+function setsOf(s, pid){ return s.matches.filter(m => m.pids.includes(pid)).length; }
+function lastIdx(s, pid){
+  for(let i = s.matches.length - 1; i >= 0; i--) if(s.matches[i].pids.includes(pid)) return i;
+  return -1;
+}
+function busyIds(s){
+  const set = new Set();
+  s.courts.forEach(c => { c.playing.forEach(p => set.add(p)); c.pending.forEach(p => set.add(p)); });
+  return set;
+}
+// Ít set nhất trước, rồi nghỉ lâu nhất (chưa đánh = nghỉ lâu nhất), rồi theo tên
+function sortPlayers(s, ids){
+  return [...ids].sort((a,b) =>
+    setsOf(s,a) - setsOf(s,b) ||
+    lastIdx(s,a) - lastIdx(s,b) ||
+    s.roster[a].name.localeCompare(s.roster[b].name,'vi'));
+}
+function available(s){
+  const busy = busyIds(s);
+  return sortPlayers(s, Object.keys(s.roster).filter(p => !busy.has(p)));
+}
+// Khi sửa nhóm chờ, người đang trong nhóm chờ đó cũng được chọn lại
+function pickerPool(s, c, slot){
+  const pool = available(s);
+  return slot === 'pending' ? sortPlayers(s, [...pool, ...c.pending]) : pool;
+}
+function overlapOK(s, pids){
+  const rs = pids.map(p => s.roster[p]);
+  const from = Math.max(...rs.map(r => r.from));
+  const to = Math.min(...rs.map(r => r.to));
+  return { ok: to > from, from, to };
+}
+
+/* ==================== TRẠNG THÁI GIAO DIỆN ==================== */
+const defaultAdd = () => ({ pid:'', slot:'a', from:SLOTS.a.from, to:SLOTS.a.to });
+let ui = {
+  tab:'session', statDay:null,
+  picking:null, selected:[],
+  addDraft: defaultAdd(), editPid:null, editDraft:null,
+  calMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  selDate: null
+};
+
+function setTab(t){
+  ui.tab = t; ui.statDay = null; ui.picking = null; ui.selected = [];
+  render(); window.scrollTo(0,0);
+}
+
+/* ==================== HÀNH ĐỘNG: BUỔI ==================== */
+function newSession(){
+  const date = document.getElementById('newDate').value || todayStr();
+  const cur = openSession();
+  if(cur){
+    if(!confirm('Buổi hiện tại sẽ được khóa để chỉ xem. Tạo buổi mới?')) return;
+    cur.closed = true;
+  }
+  db.sessions.push({ id:uid(), date, closed:false, courts:[], roster:{}, matches:[], timeLog:[] });
+  ui.picking = null; ui.selected = [];
+  save();
+}
+function addCourt(){
+  const s = openSession();
+  s.courts.push({ id:uid(), name:'Sân '+(s.courts.length+1), playing:[], pending:[] });
+  save();
+}
+function renameCourt(cid){
+  const c = openSession().courts.find(x => x.id===cid);
+  const name = prompt('Tên sân:', c.name);
+  if(name && name.trim()){ c.name = name.trim(); save(); }
+}
+function removeCourt(cid){
+  const s = openSession(); const c = s.courts.find(x => x.id===cid);
+  if(c.playing.length || c.pending.length) return alert('Sân đang có người, không xóa được.');
+  if(!confirm('Xóa sân này?')) return;
+  s.courts = s.courts.filter(x => x.id!==cid);
+  save();
+}
+
+/* ==================== HÀNH ĐỘNG: NGƯỜI TRONG BUỔI ==================== */
+// Khung giờ: chọn nhanh 3 khung cố định (tự điền giờ), hoặc tùy chỉnh trong 19–22
+function setDraftSlot(target, slot){
+  const d = target === 'add' ? ui.addDraft : ui.editDraft;
+  d.slot = slot;
+  if(slot !== 'd'){ d.from = SLOTS[slot].from; d.to = SLOTS[slot].to; }
+  render();
+}
+function setDraftTime(target, k, v){
+  const d = target === 'add' ? ui.addDraft : ui.editDraft;
+  d[k] = parseTime(v);
+}
+function setAddPid(v){ ui.addDraft.pid = v; }
+
+function addToRoster(){
+  const s = openSession(); const d = ui.addDraft;
+  if(!d.pid) return alert('Chọn người chơi.');
+  if(!validRange(d)) return alert(RANGE_MSG);
+  const p = db.players.find(x => x.id===d.pid);
+  s.roster[d.pid] = { name:p.name, slot:d.slot, from:d.from, to:d.to };
+  ui.addDraft = defaultAdd();
+  save();
+}
+function removeFromRoster(pid){
+  const s = openSession();
+  if(busyIds(s).has(pid)) return alert('Người này đang ở sân, không bỏ khỏi buổi được.');
+  delete s.roster[pid];
+  save();
+}
+// Sửa khung giờ (phòng trường hợp khai lệch). Lưu nhật ký mọi lần đổi.
+function startEdit(pid){
+  const r = openSession().roster[pid];
+  ui.editPid = pid;
+  ui.editDraft = { slot:r.slot, from:r.from, to:r.to };
+  render();
+}
+function cancelEdit(){ ui.editPid = null; ui.editDraft = null; render(); }
+function saveEdit(pid){
+  const s = openSession(); const r = s.roster[pid]; const d = ui.editDraft;
+  if(!validRange(d)) return alert(RANGE_MSG);
+  if(d.slot === r.slot && d.from === r.from && d.to === r.to) return cancelEdit();
+  s.timeLog.push({
+    name:r.name,
+    oldSlot:r.slot, oldFrom:r.from, oldTo:r.to,
+    newSlot:d.slot, newFrom:d.from, newTo:d.to,
+    at:Date.now()
+  });
+  Object.assign(r, { slot:d.slot, from:d.from, to:d.to });
+  ui.editPid = null; ui.editDraft = null;
+  save();
+}
+
+/* ==================== HÀNH ĐỘNG: XẾP SÂN ==================== */
+function startPick(cid, slot){
+  const c = openSession().courts.find(x => x.id===cid);
+  ui.picking = { courtId:cid, slot };
+  ui.selected = slot === 'pending' ? [...c.pending] : [];
+  render();
+}
+function cancelPick(){ ui.picking = null; ui.selected = []; render(); }
+function toggleSel(pid){
+  const i = ui.selected.indexOf(pid);
+  if(i >= 0) ui.selected.splice(i,1);
+  else if(ui.selected.length < 4) ui.selected.push(pid);
+  render();
+}
+function confirmPick(){
+  const s = openSession();
+  const c = s.courts.find(x => x.id===ui.picking.courtId);
+  if(ui.selected.length !== 4) return alert('Cần đúng 4 người.');
+  const ov = overlapOK(s, ui.selected);
+  if(!ov.ok && !confirm('4 người này không trùng đủ giờ chơi. Vẫn xếp?')) return;
+  c[ui.picking.slot] = [...ui.selected];
+  ui.picking = null; ui.selected = [];
+  save();
+}
+// Nhóm chờ chỉnh sửa/bỏ bất cứ lúc nào (phòng khi người chờ đi vệ sinh, bận việc)
+function clearPending(cid){
+  const c = openSession().courts.find(x => x.id===cid);
+  if(!confirm('Bỏ nhóm chờ của sân này? Các người này sẽ về danh sách rảnh.')) return;
+  c.pending = [];
+  if(ui.picking && ui.picking.courtId === cid){ ui.picking = null; ui.selected = []; }
+  save();
+}
+// Bấm xong: 1 trận = 1 set, sân trống, nhóm chờ được đôn lên
+function finish(cid){
+  const s = openSession();
+  const c = s.courts.find(x => x.id===cid);
+  if(c.playing.length !== 4) return;
+  s.matches.push({ id:uid(), courtName:c.name, pids:[...c.playing], at:Date.now() });
+  c.playing = c.pending;
+  c.pending = [];
+  save();
+}
+
+/* ==================== HÀNH ĐỘNG: NGƯỜI CHƠI ==================== */
+function addPlayer(){
+  const name = document.getElementById('pName').value.trim();
+  if(!name) return alert('Nhập tên người chơi.');
+  db.players.push({ id:uid(), name, hidden:false });
+  save();
+}
+function renamePlayer(pid){
+  const p = db.players.find(x => x.id===pid);
+  const name = prompt('Tên mới:', p.name);
+  if(name && name.trim()){ p.name = name.trim(); save(); }
+}
+function toggleHidden(pid){
+  const p = db.players.find(x => x.id===pid);
+  p.hidden = !p.hidden; save();
+}
+
+/* ==================== SAO LƯU ==================== */
+function exportData(){
+  const blob = new Blob([JSON.stringify(db,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'link-bc-backup-'+todayStr()+'.json';
+  a.click();
+}
+function importData(input){
+  const f = input.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const d = JSON.parse(reader.result);
+      if(!Array.isArray(d.players) || !Array.isArray(d.sessions)) throw new Error();
+      if(!confirm('Nhập dữ liệu sẽ thay thế toàn bộ dữ liệu hiện có trên máy này. Tiếp tục?')) return;
+      db = d; db = load(); save();
+      alert('Đã nhập dữ liệu.');
+    }catch(e){ alert('File không hợp lệ.'); }
+  };
+  reader.readAsText(f);
+}
+
+/* ==================== GIAO DIỆN: CHUNG ==================== */
+function slotPicker(target, d){
+  const btns = SLOT_KEYS.map(k => {
+    const sl = SLOTS[k]; const on = d.slot === k;
+    const style = on
+      ? `background:${sl.color};color:#fff;border-color:${sl.color}`
+      : `background:#fff;color:${sl.color};border-color:${sl.color}`;
+    const label = k === 'd' ? 'Tùy chỉnh' : sl.label;
+    return `<button class="slotbtn" style="${style}" onclick="setDraftSlot('${target}','${k}')">${label}</button>`;
+  }).join('');
+  const custom = d.slot === 'd' ? `
+    <div class="form" style="margin-top:8px">
+      <input class="short" inputmode="decimal" placeholder="Từ" value="${numVal(d.from)}" oninput="setDraftTime('${target}','from',this.value)">
+      <span class="muted">đến</span>
+      <input class="short" inputmode="decimal" placeholder="Đến" value="${numVal(d.to)}" oninput="setDraftTime('${target}','to',this.value)">
+      <span class="muted">giờ (trong 19–22h)</span>
+    </div>` : '';
+  return `<div class="slotpick">${btns}</div>${custom}`;
+}
+function chips(s, pids){
+  return pids.map(p => {
+    const r = s.roster[p];
+    return `<span class="chip"><span class="dot" style="background:${SLOTS[r.slot].color}"></span>${esc(r.name)}<span class="muted">${setsOf(s,p)} set</span></span>`;
+  }).join('');
+}
+function personRow(s, pid){
+  const r = s.roster[pid];
+  return `<div class="row">
+    <span class="dot" style="background:${SLOTS[r.slot].color}"></span>
+    <div class="grow"><b>${esc(r.name)}</b><div class="muted">${slotText(r.slot,r.from,r.to)}</div></div>
+    <span class="tag big">${setsOf(s,pid)} set</span>
+  </div>`;
+}
+const byName = (s) => (a,b) => s.roster[a].name.localeCompare(s.roster[b].name,'vi');
+
+/* ==================== GIAO DIỆN: BUỔI ==================== */
+function viewSession(){
+  const s = openSession();
+  if(!s){
+    return `<div class="card">
+      <h2>Chưa có buổi đang mở</h2>
+      <p class="muted" style="margin:0 0 10px">Tạo buổi mới cho ngày chơi. Buổi cũ sẽ được khóa và lưu trong Thống kê.</p>
+      <div class="form">
+        <input type="date" id="newDate" value="${todayStr()}">
+        <button class="btn" onclick="newSession()">+ Thêm buổi mới</button>
+      </div>
+    </div>`;
+  }
+
+  const rosterIds = Object.keys(s.roster).sort(byName(s));
+  const inRoster = new Set(rosterIds);
+  const addable = db.players.filter(p => !p.hidden && !inRoster.has(p.id));
+  const d = ui.addDraft;
+
+  const rosterHTML = rosterIds.length ? rosterIds.map(pid => {
+    const r = s.roster[pid];
+    if(ui.editPid === pid){
+      return `<div class="editbox">
+        <b>${esc(r.name)}</b> <span class="muted">sửa khung giờ</span>
+        <div style="margin-top:8px">${slotPicker('edit', ui.editDraft)}</div>
+        <div class="actions">
+          <button class="btn sm" onclick="saveEdit('${pid}')">Lưu</button>
+          <button class="btn sm sec" onclick="cancelEdit()">Hủy</button>
+        </div>
+      </div>`;
+    }
+    return `<div class="row">
+      <span class="dot" style="background:${SLOTS[r.slot].color}"></span>
+      <div class="grow"><b>${esc(r.name)}</b><div class="muted">${slotText(r.slot,r.from,r.to)} · ${setsOf(s,pid)} set</div></div>
+      <button class="btn sm sec" onclick="startEdit('${pid}')">Sửa</button>
+      <button class="btn sm sec" onclick="removeFromRoster('${pid}')">Bỏ</button>
+    </div>`;
+  }).join('') : '<div class="empty">Chưa có người trong buổi.</div>';
+
+  const addForm = addable.length ? `
+    <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+      <div class="form" style="margin-bottom:8px">
+        <select onchange="setAddPid(this.value)" style="flex:1;min-width:140px">
+          <option value="">-- Chọn người chơi --</option>
+          ${addable.map(p => `<option value="${p.id}" ${p.id===d.pid?'selected':''}>${esc(p.name)}</option>`).join('')}
+        </select>
+      </div>
+      ${slotPicker('add', d)}
+      <div class="actions"><button class="btn" onclick="addToRoster()">+ Thêm vào buổi</button></div>
+    </div>` : '<div class="hint">Thêm người mới ở tab Người chơi.</div>';
+
+  const courtsHTML = s.courts.length
+    ? s.courts.map(c => courtCard(s,c)).join('')
+    : '<div class="empty">Chưa có sân. Bấm “+ Thêm sân”.</div>';
+
+  const avail = available(s);
+  const waitingHTML = ui.picking ? '' : `
+    <div class="card">
+      <h2>Người đang rảnh <span class="muted">${avail.length}</span></h2>
+      ${avail.length ? avail.map(pid => {
+        const r = s.roster[pid];
+        return `<div class="row">
+          <span class="dot" style="background:${SLOTS[r.slot].color}"></span>
+          <div class="grow"><b>${esc(r.name)}</b><div class="muted">${slotText(r.slot,r.from,r.to)}</div></div>
+          <span class="tag big">${setsOf(s,pid)} set</span>
+        </div>`;
+      }).join('') : '<div class="empty">Không có người rảnh.</div>'}
+    </div>`;
+
+  return `
+    <div class="card">
+      <h2>Buổi ${fmtDate(s.date)} <span class="open-badge">● Đang mở</span></h2>
+      <div class="muted">${s.matches.length} set đã đánh · ${s.courts.length} sân</div>
+    </div>
+
+    <div class="card">
+      <h2>Người trong buổi <span class="muted">${rosterIds.length}</span></h2>
+      ${rosterHTML}
+      ${ui.editPid ? '' : addForm}
+    </div>
+
+    <div class="card">
+      <h2>Sân <button class="btn sm sec" style="margin-left:auto" onclick="addCourt()">+ Thêm sân</button></h2>
+      ${courtsHTML}
+    </div>
+
+    ${waitingHTML}
+  `;
+}
+
+function courtCard(s, c){
+  const picking = ui.picking && ui.picking.courtId === c.id;
+  const playFull = c.playing.length === 4;
+  const pendFull = c.pending.length === 4;
+  const cls = picking ? 'picking' : (playFull ? 'court-play' : 'court-empty');
+
+  const status = playFull
+    ? '<span class="st st-play">Đang đánh</span>'
+    : '<span class="st st-empty">Chưa xếp</span>';
+
+  const playingHTML = playFull
+    ? `<div class="chips">${chips(s,c.playing)}</div>`
+    : '<div class="empty">Trống</div>';
+
+  const pendingHTML = pendFull
+    ? `<div class="chips">${chips(s,c.pending)}</div>`
+    : '<div class="empty">Chưa có nhóm chờ</div>';
+
+  let actions = [];
+  if(!picking){
+    if(!playFull) actions.push(`<button class="btn sm" onclick="startPick('${c.id}','playing')">Chọn 4 người đánh</button>`);
+    if(playFull) actions.push(`<button class="btn sm ok" onclick="finish('${c.id}')">Xong trận</button>`);
+    if(playFull && !pendFull) actions.push(`<button class="btn sm pend" onclick="startPick('${c.id}','pending')">Chọn 4 người chờ</button>`);
+    if(!c.playing.length && !c.pending.length) actions.push(`<button class="btn sm danger" onclick="removeCourt('${c.id}')">Xóa sân</button>`);
+  }
+
+  const pendActions = (!picking && pendFull) ? `
+    <div class="actions" style="margin-top:8px">
+      <button class="btn sm pend" onclick="startPick('${c.id}','pending')">Sửa nhóm chờ</button>
+      <button class="btn sm sec" onclick="clearPending('${c.id}')">Bỏ nhóm chờ</button>
+    </div>` : '';
+
+  return `<div class="court ${cls}">
+    <div class="court-head">
+      <button class="court-name" onclick="renameCourt('${c.id}')">${esc(c.name)} ✎</button>
+      ${status}
+    </div>
+    <div class="slot-label">Đang đánh</div>
+    ${playingHTML}
+    ${playFull ? `<div class="pend-box">
+      <div class="slot-label">Nhóm chờ</div>
+      ${pendingHTML}
+      ${pendActions}
+    </div>` : ''}
+    ${picking ? pickerHTML(s,c) : (actions.length ? `<div class="actions">${actions.join('')}</div>` : '')}
+    ${(!playFull && !picking && !actions.length) ? '' : ''}
+  </div>`;
+}
+
+function pickerHTML(s, c){
+  const slot = ui.picking.slot;
+  const pool = pickerPool(s, c, slot);
+  const rows = pool.map(pid => {
+    const r = s.roster[pid];
+    const sel = ui.selected.includes(pid);
+    return `<div class="row pick-row ${sel?'sel':''}" onclick="toggleSel('${pid}')">
+      <span class="dot" style="background:${SLOTS[r.slot].color}"></span>
+      <div class="grow"><b>${esc(r.name)}</b><div class="muted">${slotText(r.slot,r.from,r.to)} · ${setsOf(s,pid)} set</div></div>
+      <span class="check">${sel?'✓':''}</span>
+    </div>`;
+  }).join('') || '<div class="empty">Không còn người rảnh.</div>';
+
+  let msg = '';
+  if(ui.selected.length === 4){
+    const ov = overlapOK(s, ui.selected);
+    msg = ov.ok
+      ? `<div class="hint">Trùng giờ chung: ${fmtRange(ov.from, ov.to)}</div>`
+      : `<div class="warn">Không đủ 4 người trùng giờ.</div>`;
+  }
+
+  return `<div class="picker">
+    <div class="muted" style="margin-bottom:6px">${slot==='playing'?'Chọn 4 người đánh':'Chọn 4 người chờ'} (${ui.selected.length}/4)</div>
+    ${rows}
+    ${msg}
+    <div class="actions">
+      <button class="btn" ${ui.selected.length!==4?'disabled':''} onclick="confirmPick()">Xác nhận</button>
+      <button class="btn sec" onclick="cancelPick()">Hủy</button>
+    </div>
+  </div>`;
+}
+
+/* ==================== GIAO DIỆN: NGƯỜI CHƠI ==================== */
+function viewPlayers(){
+  const active = db.players.filter(p => !p.hidden).length;
+  const list = db.players.length ? db.players.map(p => `
+    <div class="row" style="${p.hidden?'opacity:.5':''}">
+      <div class="grow"><b>${esc(p.name)}</b>${p.hidden?' <span class="muted">(đã ẩn)</span>':''}</div>
+      <button class="btn sm sec" onclick="renamePlayer('${p.id}')">Sửa tên</button>
+      <button class="btn sm sec" onclick="toggleHidden('${p.id}')">${p.hidden?'Hiện':'Ẩn'}</button>
+    </div>`).join('') : '<div class="empty">Chưa có người chơi. Thêm bên dưới.</div>';
+
+  return `
+    <div class="card">
+      <h2>Người chơi <span class="muted">${active} đang hoạt động</span></h2>
+      ${list}
+    </div>
+
+    <div class="card">
+      <h2>Thêm người chơi</h2>
+      <div class="form">
+        <input id="pName" placeholder="Tên người chơi" style="flex:1;min-width:160px">
+        <button class="btn" onclick="addPlayer()">+ Thêm</button>
+      </div>
+      <div class="hint">Khung giờ được chọn ở từng buổi, không lưu cố định theo người. Tên người chơi dùng chung cho mọi buổi.</div>
+    </div>
+
+    <div class="card">
+      <h2>Sao lưu dữ liệu</h2>
+      <div class="muted" style="margin-bottom:10px">Dữ liệu lưu trên máy này. Xuất file để giữ bản sao hoặc chuyển sang điện thoại khác.</div>
+      <div class="form">
+        <button class="btn sec" onclick="exportData()">Xuất dữ liệu</button>
+        <label class="btn sec" style="cursor:pointer">Nhập dữ liệu
+          <input type="file" accept="application/json" onchange="importData(this)" style="display:none">
+        </label>
+      </div>
+    </div>`;
+}
+
+/* ==================== GIAO DIỆN: THỐNG KÊ & TÌM BUỔI ==================== */
+function calMove(n){
+  ui.calMonth = new Date(ui.calMonth.getFullYear(), ui.calMonth.getMonth() + n, 1);
+  render();
+}
+function pickDate(ds){
+  if(!ds) return;
+  const [y,m] = ds.split('-').map(Number);
+  ui.selDate = ds;
+  ui.calMonth = new Date(y, m-1, 1);
+  render();
+}
+function clearDate(){ ui.selDate = null; render(); }
+
+function viewCalendar(){
+  const m = ui.calMonth, y = m.getFullYear(), mo = m.getMonth();
+  const startDow = (new Date(y,mo,1).getDay() + 6) % 7; // thứ 2 = đầu tuần
+  const days = new Date(y, mo+1, 0).getDate();
+  const has = new Set(db.sessions.map(s => s.date));
+  const today = todayStr();
+  let cells = '';
+  for(let i=0;i<startDow;i++) cells += '<span></span>';
+  for(let d=1; d<=days; d++){
+    const ds = `${y}-${pad(mo+1)}-${pad(d)}`;
+    const cls = ['cal-day', has.has(ds)?'has':'', ui.selDate===ds?'sel':'', ds===today?'today':''].join(' ');
+    cells += `<button class="${cls}" onclick="pickDate('${ds}')">${d}</button>`;
+  }
+  return `
+    <div class="cal-head">
+      <button class="btn sm sec" onclick="calMove(-1)">‹</button>
+      <b>Tháng ${mo+1}/${y}</b>
+      <button class="btn sm sec" onclick="calMove(1)">›</button>
+    </div>
+    <div class="cal-grid">
+      ${['T2','T3','T4','T5','T6','T7','CN'].map(w => `<span class="cal-wd">${w}</span>`).join('')}
+      ${cells}
+    </div>
+    <div class="hint">Chấm đỏ = ngày có buổi đánh.</div>`;
+}
+
+function viewSearchResult(){
+  if(!ui.selDate) return '';
+  const list = db.sessions.filter(s => s.date === ui.selDate);
+  if(!list.length){
+    return `<div class="card">
+      <h2>${fmtDate(ui.selDate)}</h2>
+      <div class="empty">Ngày này không có buổi đánh.</div>
+    </div>`;
+  }
+  return list.map(s => {
+    const pids = Object.keys(s.roster).sort(byName(s));
+    return `<div class="card">
+      <h2>Buổi ${fmtDate(s.date)}
+        ${s.closed ? '<span class="closed-badge">Đã khóa</span>' : '<span class="open-badge">● Đang mở</span>'}</h2>
+      <div class="muted" style="margin-bottom:6px">${pids.length} người · ${s.matches.length} set</div>
+      ${pids.length ? pids.map(p => personRow(s,p)).join('') : '<div class="empty">Không có người tham gia.</div>'}
+      <div class="actions"><button class="btn sm sec" onclick="showDay('${s.id}')">Xem chi tiết</button></div>
+    </div>`;
+  }).join('');
+}
+
+function viewStats(){
+  const sorted = [...db.sessions].sort((a,b) => b.date.localeCompare(a.date));
+  const allList = sorted.length ? sorted.map(s => `
+    <div class="row day-row" onclick="showDay('${s.id}')">
+      <div class="grow"><b>${fmtDate(s.date)}</b>
+        <div class="muted">${Object.keys(s.roster).length} người · ${s.matches.length} set</div></div>
+      ${s.closed ? '<span class="closed-badge">Đã khóa</span>' : '<span class="open-badge">Đang mở</span>'}
+      <span class="muted">›</span>
+    </div>`).join('') : '<div class="empty">Chưa có buổi nào.</div>';
+
+  return `
+    <div class="card">
+      <h2>Tìm buổi đánh</h2>
+      <div class="form" style="margin-bottom:12px">
+        <input type="date" value="${ui.selDate||''}" onchange="pickDate(this.value)">
+        ${ui.selDate ? '<button class="btn sm sec" onclick="clearDate()">Bỏ chọn</button>' : ''}
+      </div>
+      ${viewCalendar()}
+    </div>
+    ${viewSearchResult()}
+    <div class="card">
+      <h2>Tất cả buổi</h2>
+      ${allList}
+    </div>`;
+}
+
+function showDay(id){ ui.statDay = id; render(); window.scrollTo(0,0); }
+function backToStats(){ ui.statDay = null; render(); }
+
+function viewDay(){
+  const s = db.sessions.find(x => x.id === ui.statDay);
+  if(!s){ ui.statDay = null; return viewStats(); }
+
+  const pids = Object.keys(s.roster).sort((a,b) => setsOf(s,b)-setsOf(s,a) || byName(s)(a,b));
+  const playersHTML = pids.length ? pids.map(p => personRow(s,p)).join('') : '<div class="empty">Không có người tham gia.</div>';
+
+  const courtsUsed = [...new Set(s.matches.map(m => m.courtName))];
+  const matchesHTML = s.matches.length ? s.matches.map((m,i) => `
+    <div class="row">
+      <span class="tag">Set ${i+1}</span>
+      <div class="grow"><b>${esc(m.courtName)}</b>
+        <div class="muted">${m.pids.map(p => esc(s.roster[p] ? s.roster[p].name : '?')).join(', ')}</div></div>
+    </div>`).join('') : '<div class="empty">Chưa có set nào.</div>';
+
+  const logHTML = s.timeLog.length ? s.timeLog.map(l => `
+    <div class="row">
+      <div class="grow"><b>${esc(l.name)}</b>
+        <div class="muted">${slotText(l.oldSlot,l.oldFrom,l.oldTo)} → ${slotText(l.newSlot,l.newFrom,l.newTo)}</div></div>
+      <span class="muted">${fmtTime(l.at)}</span>
+    </div>`).join('') : '<div class="empty">Không có lần sửa khung giờ.</div>';
+
+  return `
+    <button class="back" onclick="backToStats()">‹ Quay lại Thống kê</button>
+    <div class="card">
+      <h2>Buổi ${fmtDate(s.date)} ${s.closed ? '<span class="closed-badge">Đã khóa · chỉ xem</span>' : '<span class="open-badge">● Đang mở</span>'}</h2>
+      <div class="muted">${s.matches.length} set · ${courtsUsed.length} sân đã đánh${courtsUsed.length ? ' ('+courtsUsed.map(esc).join(', ')+')' : ''}</div>
+    </div>
+    <div class="card"><h2>Người tham gia và số set</h2>${playersHTML}</div>
+    <div class="card"><h2>Các set đã đánh</h2>${matchesHTML}</div>
+    <div class="card"><h2>Nhật ký sửa khung giờ</h2>${logHTML}</div>`;
+}
+
+/* ==================== RENDER ==================== */
+function render(){
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.tab));
+
+  const s = openSession();
+  document.getElementById('subtitle').textContent =
+    s ? `Buổi ${fmtDate(s.date)} · ${s.courts.length} sân` : 'Chưa có buổi đang mở';
+
+  const app = document.getElementById('app');
+  if(ui.tab === 'session') app.innerHTML = viewSession();
+  else if(ui.tab === 'players') app.innerHTML = viewPlayers();
+  else app.innerHTML = ui.statDay ? viewDay() : viewStats();
+}
+
+render();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
