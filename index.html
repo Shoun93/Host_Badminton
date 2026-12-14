@@ -139,7 +139,7 @@ const SLOTS = {
 };
 const SLOT_KEYS = ['a','b','c','d'];
 const WINDOW_FROM = 19, WINDOW_TO = 22;
-const APP_VERSION = 'v11';
+const APP_VERSION = 'v12';
 
 /* ==================== DỮ LIỆU ==================== */
 function inferSlot(f, t){
@@ -778,10 +778,10 @@ function slotPicker(target, d){
     </div>` : '';
   return `<div class="slotpick">${btns}</div>${custom}`;
 }
-function chips(s, pids){
+function chips(s, pids, withNote){
   return pids.map(p => {
     const r = s.roster[p];
-    return `<span class="chip"><span class="dot" style="background:${SLOTS[r.slot].color}"></span>${esc(r.name)}${lvl(p)}<span class="muted">${setsOf(s,p)} set</span></span>`;
+    return `<span class="chip"><span class="dot" style="background:${SLOTS[r.slot].color}"></span>${esc(r.name)}${lvl(p)}${withNote ? playingNote(s,p) : ''}<span class="muted">${setsOf(s,p)} set</span></span>`;
   }).join('');
 }
 function personRow(s, pid){
@@ -902,7 +902,7 @@ function courtCard(s, c){
     : '<div class="empty">Trống</div>';
 
   const pendingHTML = pendFull
-    ? `<div class="chips">${chips(s,c.pending)}</div>`
+    ? `<div class="chips">${chips(s,c.pending,true)}</div>`
     : '<div class="empty">Chưa có nhóm chờ</div>';
 
   let actions = [];
