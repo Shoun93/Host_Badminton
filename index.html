@@ -105,6 +105,9 @@ input.short{width:72px}
 .back{background:none;border:0;color:var(--brand);font-weight:700;font-family:inherit;font-size:14px;padding:0 0 10px;cursor:pointer}
 .lvl{font-size:17px;font-weight:700;color:var(--brand);margin-left:2px}
 .chip .lvl{font-size:14px}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stat-grid b{display:block;font-size:22px;color:var(--brand)}
+.stat-grid span{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -136,7 +139,7 @@ const SLOTS = {
 };
 const SLOT_KEYS = ['a','b','c','d'];
 const WINDOW_FROM = 19, WINDOW_TO = 22;
-const APP_VERSION = 'v10';
+const APP_VERSION = 'v11';
 
 /* ==================== DỮ LIỆU ==================== */
 function inferSlot(f, t){
@@ -230,7 +233,7 @@ function pickerPool(s, c, slot){
 }
 function playingNote(s, pid){
   const c = s.courts.find(o => o.playing.includes(pid));
-  return c ? ` · đang đánh ${esc(c.name)}` : '';
+  return c ? ` <span class="tag" style="background:#fde8c8;color:#8a4b00">Đang đánh ${esc(c.name)}</span>` : '';
 }
 function overlapOK(s, pids){
   const rs = pids.map(p => s.roster[p]);
@@ -1157,7 +1160,7 @@ function viewDay(){
     <button class="back" onclick="backToStats()">‹ Quay lại Thống kê</button>
     <div class="card">
       <h2>Buổi ${fmtDate(s.date)} ${s.closed ? '<span class="closed-badge">Đã khóa · chỉ xem</span>' : '<span class="open-badge">● Đang mở</span>'}</h2>
-      <div class="muted">${s.matches.length} set · ${courtsUsed.length} sân đã đánh${courtsUsed.length ? ' ('+courtsUsed.map(esc).join(', ')+')' : ''}</div>
+      <div class="stat-grid"><div><b>${s.courts.length}</b><span>sân</span></div><div><b>${Object.keys(s.roster).length}</b><span>người tham gia</span></div><div><b>${s.matches.length}</b><span>set đã đánh</span></div></div>
     </div>
     <div class="card"><h2>Người tham gia và số set</h2>${playersHTML}</div>
     <div class="card"><h2>Các set đã đánh</h2>${matchesHTML}</div>
