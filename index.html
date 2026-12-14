@@ -32,9 +32,13 @@ header{background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top) 
 header .logo{background:#fff;border-radius:12px;padding:4px;height:52px;width:52px;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
 header .logo img{width:100%;height:100%;object-fit:contain}
 header .titles{min-width:0}
+header{flex-wrap:wrap}
+header nav.tabs{position:static;width:100%;flex-basis:100%;background:none;border:0;padding:0;display:flex;z-index:auto}
+header nav.tabs button{color:rgba(255,255,255,.75);padding:10px 4px;font-size:14px}
+header nav.tabs button.active{color:#fff;font-weight:700;box-shadow:inset 0 -3px 0 #fff}
 header h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.3px}
 header .sub{font-size:12.5px;opacity:.9;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-main{padding:12px 12px 96px;max-width:640px;margin:0 auto;position:relative;z-index:1}
+main{padding:12px 12px 32px;max-width:640px;margin:0 auto;position:relative;z-index:1}
 body::before{content:"";position:fixed;inset:0;background:url(logo.png) center/min(80vw,480px) auto no-repeat;opacity:.09;mix-blend-mode:multiply;pointer-events:none;z-index:0}
 nav.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav.tabs button{flex:1;border:0;background:none;padding:12px 4px;font-size:14px;color:var(--muted);font-family:inherit}
@@ -92,10 +96,10 @@ input.short{width:72px}
 
 /* thống kê, lịch */
 .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
-.cal-wd{font-size:11px;color:var(--muted);padding:4px 0;font-weight:600}
-.cal-day{position:relative;border:0;background:#f4f4f6;border-radius:9px;padding:9px 0;font-size:14px;font-family:inherit;color:var(--ink);cursor:pointer}
-.cal-day.has::after{content:"";position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:var(--brand)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;max-width:300px;margin:0 auto}
+.cal-wd{font-size:10px;color:var(--muted);padding:2px 0;font-weight:600}
+.cal-day{position:relative;border:0;background:#f4f4f6;border-radius:9px;padding:5px 0;font-size:12px;font-family:inherit;color:var(--ink);cursor:pointer}
+.cal-day.has::after{content:"";position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--brand)}
 .cal-day.today{box-shadow:inset 0 0 0 1.5px var(--brand)}
 .cal-day.sel{background:var(--brand);color:#fff}
 .cal-day.sel::after{background:#fff}
@@ -118,15 +122,15 @@ input.short{width:72px}
     <h1>LINK BADMINTON CLUB</h1>
     <div class="sub" id="subtitle"></div>
   </div>
-</header>
-
-<main id="app"></main>
-
-<nav class="tabs">
+  <nav class="tabs">
   <button data-tab="session" onclick="setTab('session')">Buổi</button>
   <button data-tab="players" onclick="setTab('players')">Người chơi</button>
   <button data-tab="stats" onclick="setTab('stats')">Thống kê</button>
 </nav>
+</header>
+
+<main id="app"></main>
+
 
 <script>
 /* ==================== CẤU HÌNH ==================== */
@@ -140,7 +144,7 @@ const SLOTS = {
 };
 const SLOT_KEYS = ['a','b','c','d'];
 const WINDOW_FROM = 19, WINDOW_TO = 22;
-const APP_VERSION = 'v17';
+const APP_VERSION = 'v19';
 
 /* ==================== DỮ LIỆU ==================== */
 function inferSlot(f, t){
