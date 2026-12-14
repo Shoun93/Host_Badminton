@@ -108,6 +108,7 @@ input.short{width:72px}
 .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stat-grid b{display:block;font-size:22px;color:var(--brand)}
 .stat-grid span{font-size:12px;color:var(--muted)}
+.pick-row.blocked{opacity:.55;cursor:default}
 </style>
 </head>
 <body>
@@ -139,7 +140,7 @@ const SLOTS = {
 };
 const SLOT_KEYS = ['a','b','c','d'];
 const WINDOW_FROM = 19, WINDOW_TO = 22;
-const APP_VERSION = 'v12';
+const APP_VERSION = 'v17';
 
 /* ==================== DỮ LIỆU ==================== */
 function inferSlot(f, t){
@@ -214,22 +215,24 @@ function sortPlayers(s, ids){
 }
 function available(s){
   const busy = busyIds(s);
-  return sortPlayers(s, Object.keys(s.roster).filter(p => !busy.has(p)));
+  return sortPlayers(s, Object.keys(s.roster).filter(p => !busy.has(p) && !s.roster[p].away));
 }
 // Khi sửa nhóm chờ, người đang trong nhóm chờ đó cũng được chọn lại
 function pickerPool(s, c, slot){
   if(slot !== 'pending') return available(s);
-  const inPendingElsewhere = new Set(s.courts.filter(o => o !== c).flatMap(o => o.pending));
-  const inPlayingElsewhere = new Set(s.courts.filter(o => o !== c).flatMap(o => o.playing));
-  const sameCourtPlaying = new Set(c.playing);
-  const free = [], playing = [];
-  Object.keys(s.roster).forEach(p => {
+  const free = [], playing = [], pendingElsewhere = [];
+  Object.keys(s.roster).filter(p => !s.roster[p].away).forEach(p => {
     if(c.pending.includes(p)) free.push(p);
-    else if(inPendingElsewhere.has(p) || sameCourtPlaying.has(p)) return;
-    else if(inPlayingElsewhere.has(p)) playing.push(p);
+    else if(pendingCourtOf(s,c,p)) pendingElsewhere.push(p);
+    else if(s.courts.some(o => o.playing.includes(p))) playing.push(p);
     else free.push(p);
   });
-  return [...sortPlayers(s, free), ...sortPlayers(s, playing)];
+  return [...sortPlayers(s, free), ...sortPlayers(s, playing), ...sortPlayers(s, pendingElsewhere)];
+}
+function pendingCourtOf(s, c, pid){ return s.courts.find(o => o !== c && o.pending.includes(pid)); }
+function pendNote(s, pid, c){
+  const o = pendingCourtOf(s, c, pid);
+  return o ? ` <span class="tag" style="background:#e6eefc;color:#1d4ed8">Đang chờ ${esc(o.name)}</span>` : '';
 }
 function playingNote(s, pid){
   const c = s.courts.find(o => o.playing.includes(pid));
@@ -318,6 +321,13 @@ function removeFromRoster(pid){
   delete s.roster[pid];
   save();
 }
+// Cho về / quay lại: người đã về không được xếp sân nữa, nhưng vẫn giữ số set trong thống kê
+function toggleAway(pid){
+  const s = openSession(); const r = s.roster[pid];
+  if(!r.away && busyIds(s).has(pid)) return alert('Người này đang trong sân hoặc nhóm chờ. Bấm Xong trận đó rồi mới cho về.');
+  r.away = !r.away;
+  save();
+}
 // Sửa khung giờ (phòng trường hợp khai lệch). Lưu nhật ký mọi lần đổi.
 function startEdit(pid){
   const r = openSession().roster[pid];
@@ -394,9 +404,7 @@ function finish(cid){
   const c = s.courts.find(x => x.id===cid);
   if(c.playing.length !== 4) return;
   const conflicts = c.pending.filter(p => s.courts.some(o => o !== c && o.playing.includes(p)));
-  if(conflicts.length){
-    return alert(`${conflicts.map(p => s.roster[p].name).join(', ')} vẫn đang đánh ở sân khác. Hãy bấm Xong ở sân đó trước, hoặc sửa nhóm chờ của ${c.name}.`);
-  }
+  if(conflicts.length && !confirm(`${conflicts.map(p => s.roster[p].name).join(', ')} vẫn đang đánh ở sân khác. Vẫn đôn nhóm chờ lên ${c.name}?`)) return;
   s.matches.push({ id:uid(), courtName:c.name, pids:[...c.playing], at:Date.now() });
   c.playing = c.pending;
   c.pending = [];
@@ -828,8 +836,10 @@ function viewSession(){
     return `<div class="row">
       <span class="dot" style="background:${SLOTS[r.slot].color}"></span>
       <div class="grow"><b>${esc(r.name)}</b>${lvl(pid)}<div class="muted">${slotText(r.slot,r.from,r.to)} · ${setsOf(s,pid)} set</div></div>
+      ${r.away ? '<span class="tag">đã về</span>' : ''}
       <button class="btn sm sec" onclick="startEdit('${pid}')">Sửa</button>
-      <button class="btn sm sec" onclick="removeFromRoster('${pid}')">Bỏ</button>
+      <button class="btn sm sec" onclick="toggleAway('${pid}')">${r.away ? 'Quay lại' : 'Cho về'}</button>
+      ${setsOf(s,pid) === 0 ? `<button class="btn sm sec" onclick="removeFromRoster('${pid}')">Bỏ</button>` : ''}
     </div>`;
   }).join('') : '<div class="empty">Chưa có người trong buổi.</div>';
 
@@ -942,9 +952,9 @@ function pickerHTML(s, c){
   const rows = pool.map(pid => {
     const r = s.roster[pid];
     const sel = ui.selected.includes(pid);
-    return `<div class="row pick-row ${sel?'sel':''}" onclick="toggleSel('${pid}')">
+    return `<div class="row pick-row ${sel?'sel':''} ${pendingCourtOf(s,c,pid)?'blocked':''}" onclick="${pendingCourtOf(s,c,pid)?'':`toggleSel('${pid}')`}">
       <span class="dot" style="background:${SLOTS[r.slot].color}"></span>
-      <div class="grow"><b>${esc(r.name)}</b>${lvl(pid)}<div class="muted">${slotText(r.slot,r.from,r.to)} · ${setsOf(s,pid)} set${playingNote(s,pid)}</div></div>
+      <div class="grow"><b>${esc(r.name)}</b>${lvl(pid)}<div class="muted">${slotText(r.slot,r.from,r.to)} · ${setsOf(s,pid)} set${playingNote(s,pid)}${pendNote(s,pid,c)}</div></div>
       <span class="check">${sel?'✓':''}</span>
     </div>`;
   }).join('') || '<div class="empty">Không còn người rảnh.</div>';
@@ -1105,6 +1115,30 @@ function viewSearchResult(){
   }).join('');
 }
 
+/* ==================== BẢNG XẾP HẠNG ==================== */
+// Số buổi = số buổi người đó có trong danh sách buổi (kể cả đã về). Xếp theo buổi, rồi tổng set, rồi tên.
+function leaderboard(){
+  const stat = {};
+  db.sessions.forEach(s => Object.keys(s.roster).forEach(pid => {
+    if(!stat[pid]) stat[pid] = { pid, sessions:0, sets:0 };
+    stat[pid].sessions++;
+    stat[pid].sets += setsOf(s, pid);
+  }));
+  return Object.values(stat)
+    .map(x => ({ ...x, name: (db.players.find(p => p.id === x.pid) || {}).name || '?' }))
+    .sort((a,b) => b.sessions - a.sessions || b.sets - a.sets || a.name.localeCompare(b.name,'vi'));
+}
+function viewLeaderboard(){
+  const rows = leaderboard();
+  if(!rows.length) return '<div class="card"><h2>Bảng xếp hạng</h2><div class="empty">Chưa có dữ liệu.</div></div>';
+  return `<div class="card"><h2>Bảng xếp hạng số buổi</h2>` + rows.map((r,i) => `
+    <div class="row">
+      <span class="tag ${i<3?'big':''}" style="min-width:34px;text-align:center">${i+1}</span>
+      <div class="grow"><b>${esc(r.name)}</b>${lvl(r.pid)}<div class="muted">${r.sets} set</div></div>
+      <span class="tag big">${r.sessions} buổi</span>
+    </div>`).join('') + `</div>`;
+}
+
 function viewStats(){
   const sorted = [...db.sessions].sort((a,b) => b.date.localeCompare(a.date));
   const allList = sorted.length ? sorted.map(s => `
@@ -1125,6 +1159,7 @@ function viewStats(){
       ${viewCalendar()}
     </div>
     ${viewSearchResult()}
+    ${viewLeaderboard()}
     <div class="card">
       <h2>Tất cả buổi</h2>
       ${allList}
