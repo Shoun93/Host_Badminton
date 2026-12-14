@@ -133,7 +133,7 @@ const SLOTS = {
 };
 const SLOT_KEYS = ['a','b','c','d'];
 const WINDOW_FROM = 19, WINDOW_TO = 22;
-const APP_VERSION = 'v6';
+const APP_VERSION = 'v7';
 
 /* ==================== DỮ LIỆU ==================== */
 function inferSlot(f, t){
@@ -604,11 +604,11 @@ function mergePoll(found){
   });
   return [...map.values()];
 }
-async function scanPoll(input){
+async function scanPoll(input, target='session'){
   const file = input.files[0];
   if(!file) return;
-  if(!openSession()){ input.value = ''; return alert('Tạo buổi mới trước khi nhập ảnh.'); }
-  ui.poll = { busy:true, items:[], error:null };
+  if(target === 'session' && !openSession()){ input.value = ''; return alert('Tạo buổi mới trước khi nhập ảnh.'); }
+  ui.poll = { busy:true, target, items:[], error:null };
   render();
   try{
     const T = await loadTesseract();
@@ -624,14 +624,14 @@ async function scanPoll(input){
     const items = merged.map(m => {
       const existing = db.players.find(p => normName(p.name) === normName(m.name));
       const from = Math.max(m.from, WINDOW_FROM), to = Math.min(m.to, WINDOW_TO);
-      const inSession = !!(existing && s.roster[existing.id]);
+      const inSession = !!(s && existing && s.roster[existing.id]);
       return {
         name:m.name, from, to, slot:inferSlot(from,to), count:m.count,
         existingId: existing ? existing.id : null,
-        inSession, checked: !inSession
+        inSession, checked: target === 'players' ? !existing : !inSession
       };
     });
-    ui.poll = { busy:false, skipped:parsed.skipped, rawLeft:L.data.text || '', rawRight:R.data.text || '', items, error: items.length ? null : 'Không đọc được danh sách trong ảnh. Thử ảnh rõ hơn hoặc chụp thẳng.' };
+    ui.poll = { busy:false, target, skipped:parsed.skipped, rawLeft:L.data.text || '', rawRight:R.data.text || '', items, error: items.length ? null : 'Không đọc được danh sách trong ảnh. Thử ảnh rõ hơn hoặc chụp thẳng.' };
   }catch(e){
     ui.poll = { busy:false, items:[], error: e.message || 'Không đọc được ảnh.' };
   }
@@ -647,9 +647,15 @@ function pollSlot(i, k){
   render();
 }
 function pollTime(i, k, v){ ui.poll.items[i][k] = parseTime(v); }
+function pollPickable(it, target){ return target === 'players' ? !it.existingId : !it.inSession; }
 function pollConfirm(){
+  const target = ui.poll.target;
   const s = openSession();
-  ui.poll.items.filter(x => x.checked && !x.inSession && x.name.trim()).forEach(x => {
+  ui.poll.items.filter(x => x.checked && pollPickable(x, target) && x.name.trim()).forEach(x => {
+    if(target === 'players'){
+      db.players.push({ id:uid(), name:x.name.trim(), level:'', hidden:false });
+      return;
+    }
     let p = x.existingId ? db.players.find(q => q.id === x.existingId) : null;
     if(!p){
       p = { id:uid(), name:x.name.trim(), level:'', hidden:false };
@@ -679,7 +685,7 @@ function viewPoll(){
     : '';
   const rows = o.items.map((it,i) => `
     <div class="row" style="align-items:flex-start">
-      <input type="checkbox" ${it.checked?'checked':''} ${it.inSession?'disabled':''} onchange="pollToggle(${i},this.checked)" style="width:18px;height:18px;margin-top:8px">
+      <input type="checkbox" ${it.checked?'checked':''} ${pollPickable(it,o.target)?'':'disabled'} onchange="pollToggle(${i},this.checked)" style="width:18px;height:18px;margin-top:8px">
       <div class="grow">
         <input value="${esc(it.name)}" oninput="pollEdit(${i},this.value)" style="width:100%">
         <div class="form" style="margin-top:4px">
@@ -694,13 +700,13 @@ function viewPoll(){
       </div>
       ${it.inSession ? '<span class="tag" style="margin-top:8px">đã trong buổi</span>' : (it.existingId ? '<span class="tag" style="margin-top:8px">đã có</span>' : '')}
     </div>`).join('');
-  const n = o.items.filter(x => x.checked && !x.inSession).length;
+  const n = o.items.filter(x => x.checked && pollPickable(x, o.target)).length;
   return `<div class="hint" style="margin-bottom:6px">Kiểm tra tên và khung giờ. Tên bị cắt ngắn trong ảnh cần sửa tay.</div>
     ${skipNote}
     ${rawBox}
     ${rows}
     <div class="actions">
-      <button class="btn" onclick="pollConfirm()" ${n?'':'disabled'}>Thêm ${n} người vào buổi</button>
+      <button class="btn" onclick="pollConfirm()" ${n?'':'disabled'}>${o.target === 'players' ? `Thêm ${n} người vào danh sách` : `Thêm ${n} người vào buổi`}</button>
       <button class="btn sec" onclick="pollCancel()">Hủy</button>
     </div>`;
 }
@@ -818,7 +824,7 @@ function viewSession(){
     <div class="card">
       <h2>Người trong buổi <span class="muted">${rosterIds.length}</span>
         <label class="btn sm sec" style="margin-left:auto;cursor:pointer">Nhập từ ảnh Zalo<input type="file" accept="image/*" onchange="scanPoll(this)" style="display:none"></label></h2>
-      ${ui.poll ? viewPoll() : ''}
+      ${ui.poll && ui.poll.target === 'session' ? viewPoll() : ''}
       ${rosterHTML}
       ${ui.editPid ? '' : addForm}
     </div>
@@ -944,9 +950,9 @@ function viewOcr(){
 function importCard(){
   return `<div class="card">
     <h2>Nhập người chơi từ ảnh</h2>
-    <div class="muted" style="margin-bottom:10px">Chụp hoặc chọn ảnh có danh sách tên. App đọc chữ rồi để bạn kiểm tra trước khi thêm.</div>
-    <label class="btn" style="cursor:pointer">Chọn ảnh<input type="file" accept="image/*" onchange="scanImage(this)" style="display:none"></label>
-    <div style="margin-top:10px">${ui.ocr ? viewOcr() : ''}</div>
+    <div class="muted" style="margin-bottom:10px">Chọn ảnh bầu chọn Zalo. App đọc tên ở cả hai cột, gộp người trùng và để bạn kiểm tra trước khi thêm vào danh sách.</div>
+    <label class="btn" style="cursor:pointer">Chọn ảnh<input type="file" accept="image/*" onchange="scanPoll(this,'players')" style="display:none"></label>
+    <div style="margin-top:10px">${ui.poll && ui.poll.target === 'players' ? viewPoll() : ''}</div>
     <div class="hint">Lần đầu cần có mạng để tải bộ đọc chữ tiếng Việt. Ảnh càng rõ, đọc càng đúng.</div>
   </div>`;
 }
